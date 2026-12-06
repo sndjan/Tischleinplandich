@@ -28,6 +28,7 @@ import {
   UserFacingError,
   type ExtractedRecipe,
 } from '@/lib/server/recipe-ai';
+import { matchDraftNutrition } from '@/lib/server/nutrition-match';
 
 type ImageMediaType = (typeof RECIPE_EXTRACT_IMAGE_TYPES)[number];
 
@@ -159,9 +160,24 @@ export async function POST(request: Request) {
         // Without a suitable attached photo, the recipe page's own photo is the cover.
         const coverImage = coverImageIndex === null ? await pageCover : null;
 
+        let draft = toRecipeDraft(extracted, input.url, sourceText);
+
+        // Calories and macros from the nutrient database where a food fits.
+        send({ type: 'step', id: 'nutrition-db', status: 'active', label: 'Kalorien in der Datenbank nachschlagen' });
+        const matched = await matchDraftNutrition(supabase, draft, request.signal);
+        if (matched) draft = matched.draft;
+        send({
+          type: 'step',
+          id: 'nutrition-db',
+          status: 'done',
+          label: matched
+            ? `Kalorien: ${matched.fromDatabase} von ${matched.counted} Zutaten aus der Datenbank`
+            : 'Kalorien von der KI geschätzt',
+        });
+
         send({
           type: 'done',
-          draft: toRecipeDraft(extracted, input.url, sourceText),
+          draft,
           coverImageIndex,
           coverImage,
         });

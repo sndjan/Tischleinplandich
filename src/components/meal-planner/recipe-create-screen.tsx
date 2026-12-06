@@ -32,6 +32,7 @@ import { splitFirstUrl, type SharedContent } from "@/lib/share-target";
 import { SubPage } from "./sub-page";
 import { Stepper, Switch } from "@/components/ui/controls";
 import { RecipeAiProgress, type ProgressStep } from "./recipe-ai-progress";
+import { needsNutritionReview, NutritionReviewScreen } from "./nutrition-review-screen";
 
 type CreateMode = "import" | "idea" | "manual";
 
@@ -50,8 +51,12 @@ const IDEA_PREFERENCES = [
   "Wenig Abwasch",
 ];
 
+// Steps the server reports after the AI has written the recipe.
+const AFTER_STEP_IDS = ["nutrition-db"];
+
 type ProgressState = {
-  linkStep: ProgressStep | null;
+  // Reported by the server, by id (reading a link, looking up nutrition).
+  serverSteps: Array<ProgressStep & { id: string }>;
   stage: RecipeStreamStage;
   draft: RecipeDraft | null;
 };
@@ -97,6 +102,8 @@ export function RecipeCreateScreen({
   const [servings, setServings] = useState(2);
   const [matchTargets, setMatchTargets] = useState(Boolean(targetHint));
   const [progress, setProgress] = useState<ProgressState | null>(null);
+  // A read recipe with estimated calories, checked before it opens in the editor.
+  const [review, setReview] = useState<{ draft: RecipeDraft; cover?: File } | null>(null);
 
   const photoInputRef = useRef<HTMLInputElement | null>(null);
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
@@ -236,15 +243,21 @@ export function RecipeCreateScreen({
 
       const controller = new AbortController();
       abortRef.current = controller;
-      setProgress({ linkStep: null, stage: "reading", draft: null });
+      setProgress({ serverSteps: [], stage: "reading", draft: null });
 
       const handleEvent = (event: RecipeStreamEvent) => {
         if (event.type === "step") {
-          setProgress((current) =>
-            current
-              ? { ...current, linkStep: { label: event.label, status: event.status } }
-              : current,
-          );
+          setProgress((current) => {
+            if (!current) return current;
+            const step = { id: event.id, label: event.label, status: event.status };
+            const known = current.serverSteps.some((entry) => entry.id === event.id);
+            return {
+              ...current,
+              serverSteps: known
+                ? current.serverSteps.map((entry) => (entry.id === event.id ? step : entry))
+                : [...current.serverSteps, step],
+            };
+          });
         } else if (event.type === "partial") {
           setProgress((current) =>
             current ? { ...current, stage: event.stage, draft: event.draft } : current,
@@ -260,7 +273,12 @@ export function RecipeCreateScreen({
             : result.coverImage
               ? base64ToFile(result.coverImage.data, result.coverImage.mediaType)
               : undefined;
-        onDraftReady(result.draft, cover);
+        if (needsNutritionReview(result.draft)) {
+          setReview({ draft: result.draft, cover });
+          setProgress(null);
+        } else {
+          onDraftReady(result.draft, cover);
+        }
       } catch (error) {
         if (controller.signal.aborted) return;
         setProgress(null);
@@ -289,9 +307,19 @@ export function RecipeCreateScreen({
     setProgress(null);
   };
 
+  if (review) {
+    return (
+      <NutritionReviewScreen
+        draft={review.draft}
+        onDone={(draft) => onDraftReady(draft, review.cover)}
+        onCancel={() => setReview(null)}
+      />
+    );
+  }
+
   if (progress) {
-    const steps: ProgressStep[] = [];
-    if (progress.linkStep) steps.push(progress.linkStep);
+    const steps: ProgressStep[] = progress.serverSteps.filter((step) => !AFTER_STEP_IDS.includes(step.id));
+    const afterSteps = progress.serverSteps.filter((step) => AFTER_STEP_IDS.includes(step.id));
     if (images.length > 0 || pdf) {
       const label =
         [images.length > 0 ? `${images.length} ${images.length === 1 ? "Bild" : "Bilder"}` : "", pdf ? "PDF" : ""]
@@ -307,6 +335,7 @@ export function RecipeCreateScreen({
       <RecipeAiProgress
         title={mode === "idea" ? "Wird geschrieben …" : "Wird erkannt …"}
         extraSteps={steps}
+        afterSteps={afterSteps}
         stage={progress.stage}
         draft={progress.draft}
         isIdea={mode === "idea"}

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
+  BadgeCheck,
   ArrowUp,
   Camera,
   Clock,
@@ -32,7 +33,8 @@ import {
   formatIngredientAmount,
   type EditableRecipe,
 } from "@/lib/editable-recipe";
-import { emptyRecipeDetails, type RecipeDetails } from "@/lib/recipe-details";
+import { detailsMatch, emptyRecipeDetails, type RecipeDetails } from "@/lib/recipe-details";
+import { formatShare, nutritionCoverage } from "@/lib/nutrition-foods";
 import { saveRecipe, SaveRecipeError } from "@/lib/save-recipe";
 import { recalculateRecipe, refineRecipe } from "@/lib/recipe-ai-client";
 import { showUndoToast } from "@/lib/undo-toast";
@@ -367,6 +369,12 @@ export function RecipeEditor({
   const ingredientRows = value.ingredients.filter((row) => row.name.trim() || row.quantity.trim());
   const ingredientCount = ingredientRows.filter((row) => !row.header).length;
   const details = value.details;
+  // How much of the calories comes from the nutrient database, while the
+  // per-line values still describe the ingredients and steps.
+  // Plain computation: this runs after the early return above, so no hook.
+  const coverage = detailsMatch(value.details, draftFromEditable(value))
+    ? nutritionCoverage(value.details!.ingredients)
+    : null;
   // Equipment and tips edited by hand; recipes without AI details get them here.
   const updateDetails = (patch: Partial<RecipeDetails>) =>
     update({ details: { ...(value.details ?? emptyRecipeDetails()), ...patch } });
@@ -594,10 +602,17 @@ export function RecipeEditor({
               <NutritionField label="Fett" suffix="g" value={value.fats} onChange={(fats) => update({ fats })} />
             </div>
             <div className="flex items-center justify-between gap-2">
-              <p className="flex items-center gap-1.5 text-xs text-brand-secondary">
-                {(fromAi || recalculated) && <Sparkles className="size-3" />}
-                {fromAi || recalculated ? "Pro Portion, von der KI geschätzt" : "Pro Portion"}
-              </p>
+              {coverage && coverage.fromDatabase > 0 ? (
+                <p className="flex items-center gap-1.5 text-xs text-brand-secondary">
+                  <BadgeCheck className="size-3.5 fill-brand-accent-dark text-white" aria-hidden />
+                  Pro Portion, {formatShare(coverage)} aus der Datenbank
+                </p>
+              ) : (
+                <p className="flex items-center gap-1.5 text-xs text-brand-secondary">
+                  {(fromAi || recalculated) && <Sparkles className="size-3" />}
+                  {fromAi || recalculated ? "Pro Portion, von der KI geschätzt" : "Pro Portion"}
+                </p>
+              )}
               <button
                 type="button"
                 onClick={() => void recalculate()}
