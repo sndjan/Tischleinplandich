@@ -4,7 +4,10 @@
 // because recipe amounts almost always mean that.
 const SYNONYMS: Array<[RegExp, string[]]> = [
   [/^(spaghetti|nudeln|pasta|penne|fusilli|farfalle|rigatoni|tagliatelle|linguine|makkaroni|maccheroni|lasagneplatten|orzo)$/, ["Teigwaren eifrei, roh"]],
-  [/^(eiernudeln|spätzle|bandnudeln)$/, ["Eierteigwaren roh"]],
+  [/^(eiernudeln|bandnudeln)$/, ["Eierteigwaren roh"]],
+  // Spätzle come dry or fresh from the fridge; both go to the model, which picks by
+  // its own estimate.
+  [/^(spätzle|knöpfle)$/, ["Eierteigwaren roh", "Eier-Frischteigwaren roh"]],
   [/^(ei|eier|hühnerei|hühnereier)$/, ["Hühnerei roh"]],
   [/^(eigelb|eidotter)$/, ["Hühnerei Eigelb, roh"]],
   [/^(eiweiß|eiklar)$/, ["Hühnerei Eiklar, roh"]],
@@ -27,6 +30,8 @@ const SYNONYMS: Array<[RegExp, string[]]> = [
   [/^(grüne paprika)$/, ["Gemüsepaprika grün, roh"]],
   [/^(lauch|porree|lauchzwiebeln?|frühlingszwiebeln?)$/, ["Porree/Lauch, roh"]],
   [/^(gurken?|salatgurken?)$/, ["Gurke roh"]],
+  [/^(staudensellerie|stangensellerie|selleriestangen?)$/, ["Bleichsellerie roh"]],
+  [/^(ingwer|ingwerwurzel|frischer ingwer)$/, ["Ingwer/Ingwerwurzel, roh"]],
   [/^(hähnchenbrust|hähnchenbrustfilets?|hühnerbrust|hühnchenbrust)$/, ["Hähnchen Brustfilet, roh"]],
   [/^(hähnchenschenkel|hähnchenkeulen?)$/, ["Hähnchen Oberschenkel, mit Haut, roh"]],
   [/^(hackfleisch|gemischtes hackfleisch|hack)$/, ["Rind/Schwein, Hackfleisch gemischt, roh"]],
@@ -47,6 +52,7 @@ const SYNONYMS: Array<[RegExp, string[]]> = [
   [/^(butter)$/, ["Butter mild gesäuert"]],
   [/^(öl|pflanzenöl|rapsöl)$/, ["Rapsöl/Rüböl"]],
   [/^(sojasoße|sojasauce)$/, ["Sojasauce/Sojasoße"]],
+  [/^(miso|misopaste|helle misopaste|weiße misopaste)$/, ["Miso/Sojabohnenpaste"]],
   [/^(zucker|weißer zucker)$/, ["Zucker weiß (Raffinadezucker/Weißzucker)"]],
   [/^(zucchini)$/, ["Zucchini roh"]],
   [/^(brokkoli|broccoli)$/, ["Broccoli roh"]],

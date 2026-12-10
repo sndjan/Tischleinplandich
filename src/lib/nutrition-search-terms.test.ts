@@ -20,3 +20,15 @@ describe("blsSearchTerms", () => {
     expect(blsSearchTerms("")).toEqual([]);
   });
 });
+
+describe("blsSearchTerms for less common ingredients", () => {
+  it("offers dry and fresh Spätzle", () => {
+    expect(blsSearchTerms("Spätzle")).toEqual(["Eierteigwaren roh", "Eier-Frischteigwaren roh"]);
+  });
+
+  it("knows the BLS names of celery sticks, ginger and miso", () => {
+    expect(blsSearchTerms("Staudensellerie")).toEqual(["Bleichsellerie roh"]);
+    expect(blsSearchTerms("Ingwer")).toEqual(["Ingwer/Ingwerwurzel, roh"]);
+    expect(blsSearchTerms("helle Misopaste")).toEqual(["Miso/Sojabohnenpaste"]);
+  });
+});
