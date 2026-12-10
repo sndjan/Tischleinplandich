@@ -7,7 +7,7 @@ import { ingredientLines } from "@/lib/ingredient-lines";
 import { parseIngredientLine } from "@/lib/editable-recipe";
 import type { FoodRef, IngredientInfo } from "@/lib/recipe-details";
 import { hasEnergy, nutritionCoverage, withDatabaseTotals, withFood } from "@/lib/nutrition-foods";
-import { blsSearchTerms } from "@/lib/nutrition-search-terms";
+import { blsSearchTerms, dishPenalty } from "@/lib/nutrition-search-terms";
 import { anthropic, RECIPE_AI_EFFORT, RECIPE_AI_MODEL } from "@/lib/server/recipe-ai";
 
 // The search function takes at most this many terms per call (migration 032).
@@ -107,7 +107,7 @@ export async function matchDraftNutrition(
     for (const row of rows) {
       const term = terms[row.term_index];
       if (!term) continue;
-      const score = row.score + term.boost;
+      const score = row.score + term.boost - dishPenalty(row.code);
       const known = candidates[term.item].get(row.code);
       if (known && known.score >= score) continue;
       candidates[term.item].set(row.code, {

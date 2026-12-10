@@ -69,3 +69,38 @@ export function blsSearchTerms(name: string): string[] {
   if (!clean) return [];
   return SYNONYMS.find(([pattern]) => pattern.test(clean))?.[1] ?? [];
 }
+
+// BLS codes starting with X or Y are composite dishes ("Kichererbsen-Eintopf").
+// Someone searching by hand almost always wants the basic food.
+const DISH_PENALTY = 1;
+export const dishPenalty = (code: string) => (/^[XY]/.test(code) ? DISH_PENALTY : 0);
+
+/**
+ * Search terms for a query typed by the user: the query itself, then the BLS
+ * wording for common ingredients, each with a bonus added to its matches.
+ */
+export function manualSearchTerms(query: string): Array<{ term: string; boost: number }> {
+  const term = query.trim();
+  return [{ term, boost: 0 }, ...blsSearchTerms(term).map((bls) => ({ term: bls, boost: 1 }))];
+}
+
+/**
+ * Merges search rows for several terms into one list: best score per food, plus
+ * the term's bonus, with dishes moved behind basic foods.
+ */
+export function rankSearchRows<T extends { term_index: number; code: string; score: number }>(
+  rows: T[],
+  boosts: number[],
+  limit: number,
+): T[] {
+  const best = new Map<string, { row: T; score: number }>();
+  for (const row of rows) {
+    const score = Number(row.score) + (boosts[row.term_index] ?? 0) - dishPenalty(row.code);
+    const known = best.get(row.code);
+    if (!known || score > known.score) best.set(row.code, { row, score });
+  }
+  return [...best.values()]
+    .sort((a, b) => b.score - a.score)
+    .slice(0, limit)
+    .map((entry) => entry.row);
+}

@@ -18,6 +18,7 @@ import {
   type NutritionCoverage,
 } from "@/lib/nutrition-foods";
 import type { FoodRef, IngredientInfo } from "@/lib/recipe-details";
+import { manualSearchTerms, rankSearchRows } from "@/lib/nutrition-search-terms";
 
 export const formatKcal = (value: number) => Math.round(value).toLocaleString("de-DE");
 const formatGrams = (value: number | null) =>
@@ -87,8 +88,11 @@ export function CoverageSummary({ coverage, hint }: { coverage: NutritionCoverag
 
 type SearchState = { status: "idle" | "loading" | "done" | "missing" | "error"; results: FoodRef[] };
 
+const SEARCH_RESULTS = 12;
+
 /**
- * Searches the nutrient database while the user types.
+ * Searches the nutrient database while the user types. Common words also search
+ * the BLS wording ("Eier" finds "Hühnerei roh"), and basic foods come before dishes.
  */
 export function useFoodSearch(query: string): SearchState {
   const [state, setState] = useState<SearchState>({ status: "idle", results: [] });
@@ -103,7 +107,12 @@ export function useFoodSearch(query: string): SearchState {
     let cancelled = false;
     setState((current) => ({ ...current, status: "loading" }));
     const timer = window.setTimeout(async () => {
-      const { data, error } = await createClient().rpc("search_nutrition_foods", { terms: [term], per_term: 12 });
+      const terms = manualSearchTerms(term);
+      // More rows than shown, so basic foods further down still make it after re-ranking.
+      const { data, error } = await createClient().rpc("search_nutrition_foods", {
+        terms: terms.map((entry) => entry.term),
+        per_term: 20,
+      });
       if (cancelled) return;
       if (error) {
         // Until migration 032 runs there is nothing to search.
@@ -112,10 +121,24 @@ export function useFoodSearch(query: string): SearchState {
         setState({ status: missing ? "missing" : "error", results: [] });
         return;
       }
-      const rows = (data ?? []) as Array<{ code: string; name: string; kcal: number; protein: number | null; carbs: number | null; fat: number | null }>;
+      const rows = (data ?? []) as Array<{
+        term_index: number;
+        code: string;
+        name: string;
+        kcal: number;
+        protein: number | null;
+        carbs: number | null;
+        fat: number | null;
+        score: number;
+      }>;
+      const ranked = rankSearchRows(
+        rows,
+        terms.map((entry) => entry.boost),
+        SEARCH_RESULTS,
+      );
       setState({
         status: "done",
-        results: rows.map((row) => ({
+        results: ranked.map((row) => ({
           code: row.code,
           name: row.name,
           kcal: Number(row.kcal),
@@ -135,12 +158,12 @@ export function useFoodSearch(query: string): SearchState {
   return state;
 }
 
-const per100Text = (food: FoodRef) =>
+const grams1 = (value: number) => `${value.toLocaleString("de-DE", { maximumFractionDigits: 1 })} g`;
+const macrosText = (food: FoodRef) =>
   [
-    `${formatKcal(food.kcal)} kcal`,
-    food.protein !== null ? `${food.protein.toLocaleString("de-DE")} g Eiweiß` : null,
-    food.carbs !== null ? `${food.carbs.toLocaleString("de-DE")} g Kohlenh.` : null,
-    food.fat !== null ? `${food.fat.toLocaleString("de-DE")} g Fett` : null,
+    food.protein !== null ? `${grams1(food.protein)} Eiweiß` : null,
+    food.carbs !== null ? `${grams1(food.carbs)} Kohlenh.` : null,
+    food.fat !== null ? `${grams1(food.fat)} Fett` : null,
   ]
     .filter(Boolean)
     .join(" · ");
@@ -287,7 +310,10 @@ export function IngredientNutritionSheet({
               <Database className="size-4 shrink-0 text-brand-accent-dark" aria-hidden />
               {food.name}
             </p>
-            <p className="text-[13px] text-brand-secondary">Pro 100 g: {per100Text(food)}</p>
+            <p className="text-[13px] text-brand-secondary">
+              {formatKcal(food.kcal)} kcal pro 100 g
+              {macrosText(food) && <span className="block text-xs">{macrosText(food)}</span>}
+            </p>
           </div>
         )}
 
@@ -299,17 +325,20 @@ export function IngredientNutritionSheet({
         )}
 
         {editable ? (
-          <div className="space-y-1.5">
-            <label htmlFor="ingredient-grams" className="text-[13px] font-bold text-brand-ink">
-              Menge in Gramm (ganzes Rezept)
+          <div className="flex items-center gap-3">
+            <label htmlFor="ingredient-grams" className="min-w-0 flex-1 text-[13px] font-bold text-brand-ink">
+              Menge im ganzen Rezept
             </label>
-            <input
-              id="ingredient-grams"
-              inputMode="decimal"
-              value={gramsText}
-              onChange={(event) => setGramsText(event.target.value)}
-              className="h-11 w-32 rounded-lg border border-input bg-white px-3 text-base text-brand-ink outline-none focus:border-ring focus:ring-2 focus:ring-ring/50"
-            />
+            <div className="relative w-28 shrink-0">
+              <input
+                id="ingredient-grams"
+                inputMode="decimal"
+                value={gramsText}
+                onChange={(event) => setGramsText(event.target.value)}
+                className="h-11 w-full rounded-lg border border-input bg-white pl-3 pr-8 text-right text-base text-brand-ink outline-none focus:border-ring focus:ring-2 focus:ring-ring/50"
+              />
+              <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-brand-secondary">g</span>
+            </div>
           </div>
         ) : (
           <p className="text-[13px] text-brand-secondary">Menge: {formatGrams(info.grams)}</p>
@@ -393,17 +422,20 @@ export function IngredientNutritionSheet({
               {ownOpen ? "Doch aus der Datenbank nehmen" : "Werte selbst eintragen, z. B. von der Packung"}
             </button>
             {ownOpen && (
-              <div className="grid grid-cols-2 gap-2">
+              <p className="text-xs text-brand-secondary">Alle Werte für die ganze Menge im Rezept.</p>
+            )}
+            {ownOpen && (
+              <div className="grid grid-cols-2 gap-x-2 gap-y-2.5">
                 {(
                   [
                     ["kcal", "kcal"],
                     ["protein", "Eiweiß (g)"],
-                    ["carbs", "Kohlenhydrate (g)"],
+                    ["carbs", "Kohlenhydr. (g)"],
                     ["fat", "Fett (g)"],
                   ] as const
                 ).map(([key, label]) => (
-                  <label key={key} className="space-y-1 text-xs font-semibold text-brand-secondary">
-                    <span>{label} für die ganze Menge</span>
+                  <label key={key} className="block space-y-1 text-xs font-semibold text-brand-secondary">
+                    <span className="block">{label}</span>
                     <input
                       inputMode="decimal"
                       value={own[key]}

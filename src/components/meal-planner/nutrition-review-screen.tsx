@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { BadgeCheck, ChevronDown, Database, X } from "lucide-react";
+import { BadgeCheck, ChevronDown, Database, Search, Undo2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { RecipeDraft } from "@/lib/recipe-draft";
 import { ingredientLines } from "@/lib/ingredient-lines";
@@ -153,9 +153,11 @@ export function NutritionReviewScreen({
                 <button
                   type="button"
                   onClick={() => undo(index)}
-                  className="h-9 shrink-0 rounded-lg px-2.5 text-[13px] font-bold text-brand-accent-dark active:bg-brand-accent-bg"
+                  aria-label="Rückgängig"
+                  title="Rückgängig"
+                  className="flex size-9 shrink-0 items-center justify-center rounded-lg text-brand-accent-dark active:bg-brand-accent-bg"
                 >
-                  Rückgängig
+                  <Undo2 className="size-[18px]" aria-hidden />
                 </button>
               </div>
             );
@@ -166,19 +168,24 @@ export function NutritionReviewScreen({
 
           return (
             <article key={index} className="space-y-2.5 rounded-2xl border-[1.5px] border-[#f3e2bf] bg-white p-3.5">
-              <div className="flex items-center gap-2.5">
-                <AiChip />
-                <span className="min-w-0 flex-1 text-[15px] font-bold text-brand-ink">{lines[index]}</span>
-                <span className="shrink-0 text-[13px] font-bold text-[#8a5a00]">ca. {formatKcal(info.kcal ?? 0)} kcal</span>
+              <div className="flex items-start gap-2.5">
+                <AiChip className="mt-0.5" />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[15px] font-bold leading-snug text-brand-ink">{lines[index]}</span>
+                  <span className="block text-[13px] font-semibold text-[#8a5a00]">
+                    KI schätzt ca. {formatKcal(info.kcal ?? 0)} kcal
+                  </span>
+                </span>
               </div>
               {suggestion && suggested && (
-                <div className="space-y-0.5 rounded-xl border border-brand-track bg-brand-stat-bg px-3 py-2.5">
-                  <p className="text-xs text-brand-secondary">Vorschlag aus der Datenbank</p>
-                  <p className="flex items-center gap-2">
-                    <Database className="size-4 shrink-0 text-brand-accent-dark" aria-hidden />
-                    <span className="min-w-0 flex-1 text-sm font-semibold text-brand-ink">{suggestion.name}</span>
-                    <span className="shrink-0 text-[13px] text-brand-secondary">{formatKcal(suggested.kcal)} kcal</span>
-                  </p>
+                <div className="flex items-start gap-2.5 rounded-xl border border-brand-track bg-brand-stat-bg px-3 py-2.5">
+                  <Database className="mt-0.5 size-4 shrink-0 text-brand-accent-dark" aria-hidden />
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-semibold leading-snug text-brand-ink">{suggestion.name}</span>
+                    <span className="block text-xs text-brand-secondary">
+                      Vorschlag aus der Datenbank · {formatKcal(suggested.kcal)} kcal
+                    </span>
+                  </span>
                 </div>
               )}
               <div className="flex gap-2">
@@ -194,9 +201,10 @@ export function NutritionReviewScreen({
                   <button
                     type="button"
                     onClick={() => setSheetIndex(index)}
-                    className="h-11 flex-1 rounded-xl bg-brand-accent-dark text-sm font-bold text-white transition-transform active:scale-[0.97]"
+                    className="flex h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-brand-accent-dark text-sm font-bold text-white transition-transform active:scale-[0.97]"
                   >
-                    In der Datenbank suchen
+                    <Search className="size-4" aria-hidden />
+                    Suchen
                   </button>
                 )}
                 <button
@@ -213,7 +221,7 @@ export function NutritionReviewScreen({
                   onClick={() => setSheetIndex(index)}
                   className="text-[13px] font-semibold text-brand-accent-dark"
                 >
-                  Andere Zutat suchen oder Werte eintragen
+                  Andere suchen oder selbst eintragen
                 </button>
               )}
             </article>
@@ -260,7 +268,7 @@ export function NutritionReviewScreen({
       <footer className="sticky bottom-0 border-t border-brand-card-border bg-white">
         <div className="mx-auto w-full max-w-2xl space-y-2 px-4 pt-2.5 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
           <p className="text-center text-xs text-brand-secondary">
-            {open.length > 0 ? "Du kannst auch so weitermachen. Geschätzte Werte bleiben markiert." : "Alles geprüft."}
+            {open.length > 0 ? "Geschätzte Werte bleiben im Rezept markiert." : "Alles geprüft."}
           </p>
           <button
             type="button"
