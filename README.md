@@ -139,9 +139,12 @@ Beim Import, bei „Aus Idee“, „Mit KI ändern“ und „Neu berechnen“ sc
 
 Einrichten (im SQL Editor):
 
-1. Migration `032_nutrition_foods.sql` ausführen (Tabelle `nutrition_foods`, Suche `search_nutrition_foods`).
-2. `BLS_4_0_Daten_2025_DE.xlsx` von blsdb.de laden und daraus SQL erzeugen: `python3 -I scripts/import-bls.py BLS_4_0_Daten_2025_DE.xlsx supabase/data`
-3. Die Dateien `supabase/data/bls_foods_*.sql` der Reihe nach ausführen (Upsert, darf wiederholt werden).
+1. Migration `032_nutrition_foods.sql` ausführen (Tabelle `nutrition_foods`, Suche `search_nutrition_foods`), danach `033_nutrition_search_ranking.sql` (bessere Sortierung: rohe Grundzutaten vor Gerichten).
+2. Die Dateien `supabase/data/bls_foods_01.sql` bis `_08.sql` der Reihe nach ausführen (Upsert, darf wiederholt werden). Sie liegen fertig im Repo; nach einem neuen BLS-Release neu erzeugen mit `python3 -I scripts/import-bls.py BLS_4_0_Daten_2025_DE.xlsx supabase/data` (Download auf blsdb.de).
+
+Häufige Rezeptwörter, die im BLS anders heißen („Spaghetti“ → „Teigwaren eifrei, roh“), stehen in `src/lib/nutrition-search-terms.ts`.
+
+Lizenz: CC BY 4.0. Zitierweise: Max Rubner-Institut (2025): Bundeslebensmittelschlüssel (BLS), Version 4.0 – Deutsche Nährstoffdatenbank. Karlsruhe. DOI: 10.25826/Data20251217-134202-0. Die App nennt die Quelle im Zutaten-Fenster.
 
 Ohne Migration oder Daten bleiben die KI-Schätzungen wie bisher, der Prüf-Schritt entfällt.
 

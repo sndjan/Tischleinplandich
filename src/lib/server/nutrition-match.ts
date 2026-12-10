@@ -7,11 +7,12 @@ import { ingredientLines } from "@/lib/ingredient-lines";
 import { parseIngredientLine } from "@/lib/editable-recipe";
 import type { FoodRef, IngredientInfo } from "@/lib/recipe-details";
 import { hasEnergy, nutritionCoverage, withDatabaseTotals, withFood } from "@/lib/nutrition-foods";
+import { blsSearchTerms } from "@/lib/nutrition-search-terms";
 import { anthropic, RECIPE_AI_EFFORT, RECIPE_AI_MODEL } from "@/lib/server/recipe-ai";
 
 // The search function takes at most this many terms per call (migration 032).
 const MAX_TERMS = 40;
-const CANDIDATES_PER_TERM = 6;
+const CANDIDATES_PER_TERM = 8;
 const CANDIDATES_PER_INGREDIENT = 10;
 
 const ChoiceSchema = z.object({
@@ -62,15 +63,22 @@ export async function matchDraftNutrition(
     .filter(({ info }) => hasEnergy(info) && (info.grams ?? 0) > 0);
   if (items.length === 0) return null;
 
-  // One term per ingredient first (its plain name), then its name as written.
-  const terms: Array<{ term: string; item: number }> = [];
-  const addTerm = (term: string, item: number) => {
+  // One term per ingredient first (its plain name), then the BLS wording for common
+  // ingredients, then its name as written. BLS wording is boosted so the raw product
+  // stays among the candidates even when dishes with the same word score higher.
+  const terms: Array<{ term: string; item: number; boost: number }> = [];
+  const addTerm = (term: string, item: number, boost = 0) => {
     const clean = term.trim();
     if (clean.length < 2 || terms.length >= MAX_TERMS) return;
     if (terms.some((entry) => entry.item === item && entry.term.toLowerCase() === clean.toLowerCase())) return;
-    terms.push({ term: clean, item });
+    terms.push({ term: clean, item, boost });
   };
   items.forEach(({ info, line }, item) => addTerm(info.base_name || nameOf(line), item));
+  items.forEach(({ info, line }, item) =>
+    [info.base_name, nameOf(line)]
+      .flatMap((name) => (name ? blsSearchTerms(name) : []))
+      .forEach((term) => addTerm(term, item, 1)),
+  );
   items.forEach(({ line }, item) => addTerm(nameOf(line), item));
 
   try {
@@ -99,8 +107,9 @@ export async function matchDraftNutrition(
     for (const row of rows) {
       const term = terms[row.term_index];
       if (!term) continue;
+      const score = row.score + term.boost;
       const known = candidates[term.item].get(row.code);
-      if (known && known.score >= row.score) continue;
+      if (known && known.score >= score) continue;
       candidates[term.item].set(row.code, {
         code: row.code,
         name: row.name,
@@ -108,7 +117,7 @@ export async function matchDraftNutrition(
         protein: row.protein === null ? null : Number(row.protein),
         carbs: row.carbs === null ? null : Number(row.carbs),
         fat: row.fat === null ? null : Number(row.fat),
-        score: row.score,
+        score,
       });
     }
     const ranked = candidates.map((map) =>

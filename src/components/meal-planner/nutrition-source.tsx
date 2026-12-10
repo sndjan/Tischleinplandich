@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 import {
   BLS_CITATION,
+  BLS_LICENSE_URL,
   formatShare,
   isEstimated,
   isFromDatabase,
@@ -428,7 +429,13 @@ export function IngredientNutritionSheet({
         )}
 
         {(food || isFromDatabase(info)) && (
-          <p className="text-[11px] leading-snug text-brand-secondary">Quelle: {BLS_CITATION}</p>
+          <p className="text-[11px] leading-snug text-brand-secondary">
+            Quelle: {BLS_CITATION}, Lizenz{" "}
+            <a href={BLS_LICENSE_URL} target="_blank" rel="noopener noreferrer" className="underline">
+              CC BY 4.0
+            </a>
+            . Werte auf die Menge im Rezept umgerechnet.
+          </p>
         )}
       </div>
     </BottomSheet>

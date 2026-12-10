@@ -12,7 +12,11 @@ import {
 } from "@/lib/recipe-details";
 
 // Shown wherever database values are used; the BLS asks to be cited.
-export const BLS_CITATION = "Max Rubner-Institut (2025): Bundeslebensmittelschlüssel (BLS), Version 4.0";
+// CC BY 4.0 asks for the publisher, the license and a note when values were changed;
+// we scale the per-100 g values to the amount in the recipe.
+export const BLS_CITATION =
+  "Max Rubner-Institut (2025): Bundeslebensmittelschlüssel (BLS), Version 4.0 – Deutsche Nährstoffdatenbank. Karlsruhe. DOI: 10.25826/Data20251217-134202-0";
+export const BLS_LICENSE_URL = "https://creativecommons.org/licenses/by/4.0/deed.de";
 
 const round1 = (value: number) => Math.round(value * 10) / 10;
 
