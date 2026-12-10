@@ -389,7 +389,7 @@ export function IngredientNutritionSheet({
               onClick={() => setOwnOpen((open) => !open)}
               className="flex items-center gap-2 text-sm font-semibold text-brand-ink"
             >
-              <Pencil className="size-3.5" aria-hidden />
+              {ownOpen ? <Database className="size-3.5" aria-hidden /> : <Pencil className="size-3.5" aria-hidden />}
               {ownOpen ? "Doch aus der Datenbank nehmen" : "Werte selbst eintragen, z. B. von der Packung"}
             </button>
             {ownOpen && (
