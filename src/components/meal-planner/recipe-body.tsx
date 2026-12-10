@@ -7,14 +7,17 @@ import { groupIngredients, scaleIngredients } from "@/lib/recipe-scaling";
 import {
   ALLERGEN_LABELS,
   DIFFICULTY_LABELS,
+  detailsMatch,
   formatMinutes,
   parseRecipeDetails,
   type RecipeDetails,
 } from "@/lib/recipe-details";
+import { hasEnergy, nutritionCoverage } from "@/lib/nutrition-foods";
 import { Stepper } from "@/components/ui/controls";
 import { cn } from "@/lib/utils";
 import { safeHttpUrl } from "@/lib/safe-links";
 import { RecipePlaceholder } from "./recipe-placeholder";
+import { CoverageSummary, formatKcal, NutritionSourceMark } from "./nutrition-source";
 
 const formatNumber = (value: number | null) =>
   value === null ? null : value.toLocaleString("de-DE", { maximumFractionDigits: 1 });
@@ -44,6 +47,7 @@ export function RecipeBody({
   rating,
   balance,
   showNutrition = true,
+  onIngredientNutrition,
 }: {
   recipe: Pick<
     Recipe,
@@ -59,14 +63,24 @@ export function RecipeBody({
   // "Ausgewogenheit" section, shown below the nutrition values.
   balance?: React.ReactNode;
   showNutrition?: boolean;
+  // Opens where an ingredient's calories come from (by line index); without it
+  // the marks are shown but can't be tapped.
+  onIngredientNutrition?: (index: number) => void;
 }) {
   const baseServings = recipe.serving_size > 0 ? recipe.serving_size : 1;
   const factor = servings / baseServings;
-  const ingredients = useMemo(() => scaleIngredients(recipe.ingredients, factor), [recipe.ingredients, factor]);
+  const ingredients = useMemo(
+    () => scaleIngredients(recipe.ingredients, factor).map((ingredient, index) => ({ ...ingredient, index })),
+    [recipe.ingredients, factor],
+  );
   const steps = getSteps(recipe.preparation_steps);
   const host = sourceHost(recipe.source_url);
   const details = useMemo(() => parseRecipeDetails(recipe.details), [recipe.details]);
   const storage = details ? storageHints(details) : [];
+  // Per-line calories only while they still describe the recipe's lines.
+  const lineInfos = showNutrition && detailsMatch(details, recipe) ? details.ingredients : null;
+  const coverage = lineInfos ? nutritionCoverage(lineInfos) : null;
+  const showCoverage = coverage !== null && coverage.fromDatabase > 0;
 
   const nutrition = [
     { label: "kcal", value: recipe.calories, unit: "" },
@@ -146,8 +160,14 @@ export function RecipeBody({
               ))}
             </div>
             <p className="text-xs text-brand-secondary">
-              Pro Portion{details?.nutrition_estimated && " · aus den Zutaten geschätzt"}
+              Pro Portion{details?.nutrition_estimated && !showCoverage && " · aus den Zutaten geschätzt"}
             </p>
+            {showCoverage && (
+              <CoverageSummary
+                coverage={coverage}
+                hint={onIngredientNutrition ? "Tipp auf eine Zutat, um sie zu prüfen." : undefined}
+              />
+            )}
             {details?.nutrition_warning && (
               <p className="text-xs font-semibold text-[#8a5a00]">
                 Kalorien und Makros passen nicht ganz zusammen, prüf die Werte am besten kurz.
@@ -179,19 +199,47 @@ export function RecipeBody({
                 </h3>
               )}
               <ul>
-                {group.items.map((ingredient) => (
-                  <li key={ingredient.id} className="flex gap-3 border-b border-brand-divider py-2.5 text-[15px] last:border-b-0">
-                    <span
-                      className={cn(
-                        "w-[76px] shrink-0 font-bold",
-                        servings !== baseServings ? "text-brand-accent-dark" : "text-brand-ink",
+                {group.items.map((ingredient) => {
+                  const info = lineInfos?.[ingredient.index];
+                  const content = (
+                    <>
+                      <span
+                        className={cn(
+                          "w-[76px] shrink-0 font-bold",
+                          servings !== baseServings ? "text-brand-accent-dark" : "text-brand-ink",
+                        )}
+                      >
+                        {ingredient.amount}
+                      </span>
+                      <span className="min-w-0 flex-1 text-brand-ink">{ingredient.name}</span>
+                      {info && hasEnergy(info) && (
+                        <span className="flex shrink-0 items-center gap-2 self-center">
+                          <span className="whitespace-nowrap text-[13px] text-brand-secondary">
+                            {formatKcal((info.kcal ?? 0) * factor)} kcal
+                          </span>
+                          <span className="flex w-[18px] justify-center">
+                            <NutritionSourceMark info={info} />
+                          </span>
+                        </span>
                       )}
-                    >
-                      {ingredient.amount}
-                    </span>
-                    <span className="text-brand-ink">{ingredient.name}</span>
-                  </li>
-                ))}
+                    </>
+                  );
+                  return (
+                    <li key={ingredient.id} className="border-b border-brand-divider text-[15px] last:border-b-0">
+                      {info && hasEnergy(info) && onIngredientNutrition ? (
+                        <button
+                          type="button"
+                          onClick={() => onIngredientNutrition(ingredient.index)}
+                          className="flex w-full gap-3 py-2.5 text-left transition-colors active:bg-brand-accent-bg-light"
+                        >
+                          {content}
+                        </button>
+                      ) : (
+                        <div className="flex gap-3 py-2.5">{content}</div>
+                      )}
+                    </li>
+                  );
+                })}
               </ul>
             </div>
           ))}

@@ -10,7 +10,7 @@ import { ingredientLines } from "@/lib/ingredient-lines";
 // Bump when the stored shape changes. Older versions are still read (missing
 // fields fall back to defaults); the number tells which recipes a newer prompt
 // would improve.
-export const DETAILS_VERSION = 1;
+export const DETAILS_VERSION = 2;
 
 export const ALLERGENS = [
   "gluten",
@@ -96,6 +96,21 @@ const asObject = (value: unknown) => (value && typeof value === "object" && !Arr
 const count = (max: number) => z.number().finite().min(0).max(max).nullable().catch(null);
 const flag = z.boolean().nullable().catch(null);
 
+// A food from the nutrient database (migration 032) with its values per 100 g,
+// kept with the recipe so amounts can be changed without asking the database.
+const FoodRefSchema = z.object({
+  code: z.string().trim().min(1).max(16),
+  name: z.string().trim().min(1).max(200),
+  kcal: z.number().finite().min(0).max(1000),
+  protein: z.number().finite().min(0).max(100).nullable().catch(null),
+  carbs: z.number().finite().min(0).max(100).nullable().catch(null),
+  fat: z.number().finite().min(0).max(100).nullable().catch(null),
+});
+const foodRef = FoodRefSchema.nullable().catch(null);
+
+export const NUTRITION_SOURCES = ["db", "ai", "user"] as const;
+export type NutritionSource = (typeof NUTRITION_SOURCES)[number];
+
 const IngredientInfoSchema = z.object({
   // Plain name for merging across recipes: "Tomate (Dose)" for "gehackte Tomaten aus der Dose".
   base_name: text(80),
@@ -107,6 +122,14 @@ const IngredientInfoSchema = z.object({
   protein: count(2_000),
   carbs: count(2_000),
   fat: count(2_000),
+  // Amount of the line in grams (whole recipe), as estimated by the AI or set by the user.
+  grams: count(20_000),
+  // Where kcal and macros come from: the nutrient database ("db", with `food`),
+  // an AI estimate ("ai") or the user ("user"). Null for recipes from before.
+  nutrition_source: z.enum(NUTRITION_SOURCES).nullable().catch(null),
+  food: foodRef,
+  // Closest database food for an AI estimate, offered when checking the recipe.
+  suggestion: foodRef,
 });
 
 const StepUseSchema = z.object({
@@ -163,6 +186,7 @@ const RecipeDetailsSchema = z.object({
 export type RecipeDetails = z.infer<typeof RecipeDetailsSchema>;
 export type IngredientInfo = RecipeDetails["ingredients"][number];
 export type StepInfo = RecipeDetails["steps"][number];
+export type FoodRef = z.infer<typeof FoodRefSchema>;
 
 /**
  * Stored details, validated. Null when there are none; unknown or broken fields

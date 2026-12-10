@@ -15,6 +15,10 @@ import { ShareRecipeSheet } from "./share-recipe-sheet";
 import { StarRating, useRateRecipe } from "./star-rating";
 import { useShowNutrition } from "./nutrition-target-settings";
 import { RecipeBalanceSection, useShowBalance } from "./balance-display";
+import { IngredientNutritionSheet } from "./nutrition-source";
+import { useSaveIngredientNutrition } from "@/hooks/use-save-ingredient-nutrition";
+import { ingredientLines } from "@/lib/ingredient-lines";
+import { parseRecipeDetails } from "@/lib/recipe-details";
 
 interface RecipeViewProps {
   recipe: Recipe;
@@ -61,6 +65,10 @@ export function RecipeView({
   const rateRecipe = useRateRecipe();
   const showNutrition = useShowNutrition();
   const showBalance = useShowBalance();
+  const [nutritionIndex, setNutritionIndex] = useState<number | null>(null);
+  const saveIngredientNutrition = useSaveIngredientNutrition();
+  const nutritionInfo = nutritionIndex === null ? null : parseRecipeDetails(recipe.details)?.ingredients[nutritionIndex];
+  const nutritionLine = nutritionIndex === null ? null : ingredientLines(recipe.ingredients)[nutritionIndex]?.line;
 
   const openCopy = async () => {
     if (copying) return;
@@ -94,6 +102,7 @@ export function RecipeView({
           servings={servings}
           onServingsChange={setServings}
           showNutrition={showNutrition}
+          onIngredientNutrition={setNutritionIndex}
           balance={showBalance && <RecipeBalanceSection recipe={recipe} />}
           rating={
             isOwn ? (
@@ -181,6 +190,16 @@ export function RecipeView({
       )}
       {sheet === "share" && <ShareRecipeSheet recipe={recipe} onClose={() => setSheet(null)} />}
       {sheet === "list" && <AddToListSheet recipe={recipe} servings={servings} onClose={() => setSheet(null)} />}
+      {nutritionInfo && nutritionLine && (
+        <IngredientNutritionSheet
+          key={nutritionIndex}
+          line={nutritionLine}
+          info={nutritionInfo}
+          // Other members' recipes are read-only; changing them needs an own copy.
+          onSave={isOwn ? (info) => void saveIngredientNutrition(recipe, nutritionIndex!, info) : undefined}
+          onClose={() => setNutritionIndex(null)}
+        />
+      )}
     </div>
   );
 }

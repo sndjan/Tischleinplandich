@@ -344,6 +344,9 @@ export function toRecipeDraft(recipe: RecipeLike, requestUrl = "", sourceText: s
     protein: ingredient.protein_g,
     carbs: ingredient.carbs_g,
     fat: ingredient.fat_g,
+    grams: ingredient.grams,
+    // Until the nutrient database is consulted (src/lib/server/nutrition-match.ts).
+    nutrition_source: "ai",
   }));
 
   const details = parseRecipeDetails({

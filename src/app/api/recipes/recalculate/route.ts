@@ -15,6 +15,7 @@ import {
   toRecipeDraft,
   UserFacingError,
 } from '@/lib/server/recipe-ai';
+import { matchDraftNutrition } from '@/lib/server/nutrition-match';
 
 /**
  * Recomputes nutrition, the "Ausgewogenheit" facts and the details of a recipe
@@ -66,7 +67,8 @@ export async function POST(request: Request) {
       throw new UserFacingError('Antwort unvollständig, bitte erneut versuchen', 502);
     }
 
-    const computed = toRecipeDraft(response.parsed_output, draft.source_url, null);
+    const estimated = toRecipeDraft(response.parsed_output, draft.source_url, null);
+    const computed = (await matchDraftNutrition(supabase, estimated, request.signal))?.draft ?? estimated;
     return NextResponse.json({ draft: mergeRecalculated(draft, computed) });
   } catch (error) {
     const { status, message } = toErrorResponseBody(error);

@@ -133,6 +133,21 @@ Pro Konto gibt es höchstens 90 Tage in zwölf Monaten (die letzte Belohnung wir
 
 Profil → Tagesziele → „Nährwerte anzeigen“ blendet Kalorien und Makros in der ganzen App aus (Planer, Wochenübersicht, Rezeptkarten und -ansicht). Gespeichert wird das in `user_preferences.show_nutrition` (Migration `014_add_show_nutrition.sql`, im SQL Editor ausführen). Ohne die Migration bleiben Nährwerte sichtbar und der Schalter zeigt einen Hinweis.
 
+## Kalorien aus der Nährwert-Datenbank
+
+Beim Import, bei „Aus Idee“, „Mit KI ändern“ und „Neu berechnen“ schätzt die KI wie bisher Gramm pro Zutat. Danach sucht `src/lib/server/nutrition-match.ts` passende Lebensmittel im Bundeslebensmittelschlüssel (BLS 4.0, Max Rubner-Institut, frei nutzbar) und lässt die KI nur noch den richtigen Eintrag wählen; die Kalorien rechnet `src/lib/nutrition-foods.ts` aus Gramm × Wert pro 100 g. In der Rezeptansicht zeigt ein grüner Haken „aus der Datenbank“, ein kleiner „KI“-Chip „geschätzt“; Antippen einer Zutat öffnet die Prüfung. Beim Import kommt ein Schritt „Kalorien prüfen“, wenn nicht alles sicher zugeordnet ist.
+
+Einrichten (im SQL Editor):
+
+1. Migration `032_nutrition_foods.sql` ausführen (Tabelle `nutrition_foods`, Suche `search_nutrition_foods`), danach `033_nutrition_search_ranking.sql` (bessere Sortierung: rohe Grundzutaten vor Gerichten).
+2. Die Dateien `supabase/data/bls_foods_01.sql` bis `_08.sql` der Reihe nach ausführen (Upsert, darf wiederholt werden). Sie liegen fertig im Repo; nach einem neuen BLS-Release neu erzeugen mit `python3 -I scripts/import-bls.py BLS_4_0_Daten_2025_DE.xlsx supabase/data` (Download auf blsdb.de).
+
+Häufige Rezeptwörter, die im BLS anders heißen („Spaghetti“ → „Teigwaren eifrei, roh“), stehen in `src/lib/nutrition-search-terms.ts`.
+
+Lizenz: CC BY 4.0. Zitierweise: Max Rubner-Institut (2025): Bundeslebensmittelschlüssel (BLS), Version 4.0 – Deutsche Nährstoffdatenbank. Karlsruhe. DOI: 10.25826/Data20251217-134202-0. Die App nennt die Quelle im Zutaten-Fenster.
+
+Ohne Migration oder Daten bleiben die KI-Schätzungen wie bisher, der Prüf-Schritt entfällt.
+
 ## Ausgewogenheit
 
 Rezepte und Wochen bekommen einen Wert von 0 bis 100 (Profil → Tagesziele → „Ausgewogenheit anzeigen“). Die KI schätzt beim Import, bei „Aus Idee“ und „Mit KI ändern“ nur Fakten pro Portion (Zutatengruppen, Gramm, NOVA-Verarbeitungsgrad, Ballaststoffe, Zucker, Salz, gesättigte Fette); die Punkte rechnet `src/lib/balance.ts` nach festen Regeln aus. Die Regeln mit Quellen stehen öffentlich unter `/ausgewogenheit` und lesen ihre Grenzwerte aus derselben Datei. Alte, selbst getippte oder von Hand geänderte Rezepte haben (noch) keinen aktuellen Wert, bis man im Editor „Neu berechnen“ tippt (`/api/recipes/recalculate`, behält den Text und rechnet Nährwerte, Fakten und Details neu; Logik in `src/lib/recipe-recalculate.ts`); die Fakten lassen sich später gesammelt nachtragen (Format: `RecipeBalance` in `src/lib/balance.ts`, `fingerprint` per `balanceFingerprint`).

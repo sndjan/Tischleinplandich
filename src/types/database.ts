@@ -114,6 +114,37 @@ export type Database = {
         };
         Relationships: [];
       };
+      // Nutrient values per 100 g from the BLS 4.0, read-only. Migration 032.
+      nutrition_foods: {
+        Row: {
+          code: string;
+          name: string;
+          name_en: string | null;
+          kcal: number;
+          protein: number | null;
+          fat: number | null;
+          carbs: number | null;
+          fiber: number | null;
+          sugar: number | null;
+          saturated_fat: number | null;
+          salt: number | null;
+        };
+        Insert: {
+          code: string;
+          name: string;
+          name_en?: string | null;
+          kcal: number;
+          protein?: number | null;
+          fat?: number | null;
+          carbs?: number | null;
+          fiber?: number | null;
+          sugar?: number | null;
+          saturated_fat?: number | null;
+          salt?: number | null;
+        };
+        Update: Partial<Database["public"]["Tables"]["nutrition_foods"]["Insert"]>;
+        Relationships: [];
+      };
       // Text an import was read from, private to the owner. Migration 028.
       recipe_sources: {
         Row: {
@@ -729,6 +760,20 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      // Food candidates per search term (term_index is 0-based). Migration 032.
+      search_nutrition_foods: {
+        Args: { terms: string[]; per_term?: number };
+        Returns: Array<{
+          term_index: number;
+          code: string;
+          name: string;
+          kcal: number;
+          protein: number | null;
+          fat: number | null;
+          carbs: number | null;
+          score: number;
+        }>;
+      };
       consume_ai_quota: {
         Args: { daily_limit: number };
         Returns: boolean;

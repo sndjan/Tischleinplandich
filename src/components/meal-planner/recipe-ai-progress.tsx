@@ -22,6 +22,8 @@ interface RecipeAiProgressProps {
   title: string;
   // Steps reported before the AI writes, e.g. reading a link.
   extraSteps: ProgressStep[];
+  // Steps after the AI has written, e.g. the nutrient database lookup.
+  afterSteps?: ProgressStep[];
   stage: RecipeStreamStage;
   draft: RecipeDraft | null;
   isIdea: boolean;
@@ -35,12 +37,15 @@ interface RecipeAiProgressProps {
 export function RecipeAiProgress({
   title,
   extraSteps,
+  afterSteps = [],
   stage,
   draft,
   isIdea,
   onCancel,
 }: RecipeAiProgressProps) {
-  const stageIndex = STAGE_ORDER.indexOf(stage);
+  // Once a later step runs, everything the AI writes is done.
+  const writingDone = afterSteps.length > 0;
+  const stageIndex = writingDone ? STAGE_ORDER.length : STAGE_ORDER.indexOf(stage);
   const statusFor = (target: RecipeStreamStage): ProgressStep["status"] => {
     const targetIndex = STAGE_ORDER.indexOf(target);
     if (targetIndex < stageIndex) return "done";
@@ -56,6 +61,7 @@ export function RecipeAiProgress({
     { label: "Zutaten", status: statusFor("ingredients") },
     { label: "Zubereitung", status: statusFor("steps") },
     { label: "Nährwerte und Details", status: statusFor("nutrition") },
+    ...afterSteps,
   ];
 
   const ingredientLines = (draft?.ingredients ?? "").split("\n").filter((line) => line && !isIngredientHeader(line));
@@ -80,7 +86,7 @@ export function RecipeAiProgress({
         <div className="h-[3px] bg-brand-track">
           <div
             className="h-full bg-brand-accent-dark transition-[width] duration-500 ease-out"
-            style={{ width: `${STAGE_PROGRESS[stage]}%` }}
+            style={{ width: `${writingDone ? 96 : STAGE_PROGRESS[stage]}%` }}
           />
         </div>
       </header>

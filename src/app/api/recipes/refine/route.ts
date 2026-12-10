@@ -14,6 +14,7 @@ import {
   toRecipeDraft,
   UserFacingError,
 } from '@/lib/server/recipe-ai';
+import { matchDraftNutrition } from '@/lib/server/nutrition-match';
 
 /**
  * Changes a recipe draft by instruction ("für 4 Personen", "vegan", ...).
@@ -79,12 +80,10 @@ export async function POST(request: Request) {
     }
 
     const { summary, changes, ...recipe } = response.parsed_output;
+    // The source text isn't sent to the model, so it is carried over as is.
+    const refined = { ...toRecipeDraft(recipe, draft.source_url, draft.source_text ?? null), source_url: draft.source_url };
     const result: RecipeRefineResult = {
-      // The source text isn't sent to the model, so it is carried over as is.
-      draft: {
-        ...toRecipeDraft(recipe, draft.source_url, draft.source_text ?? null),
-        source_url: draft.source_url,
-      },
+      draft: (await matchDraftNutrition(supabase, refined, request.signal))?.draft ?? refined,
       summary: summary.trim(),
       changes: changes.slice(0, 6).map((change) => ({ before: change.before.trim() || null, after: change.after })),
     };

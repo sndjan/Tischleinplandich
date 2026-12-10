@@ -20,8 +20,8 @@ const details = (): RecipeDetails => ({
   fingerprint: "model",
   equipment: ["Topf"],
   ingredients: [
-    { base_name: "Nudel", section: "dry", pantry: false, perishable: false, kcal: 700, protein: 20, carbs: 140, fat: 3 },
-    { base_name: "Zwiebel", section: "produce", pantry: false, perishable: false, kcal: 80, protein: 2, carbs: 18, fat: 0 },
+    { base_name: "Nudel", section: "dry", pantry: false, perishable: false, kcal: 700, protein: 20, carbs: 140, fat: 3, grams: 200, nutrition_source: "ai", food: null, suggestion: null },
+    { base_name: "Zwiebel", section: "produce", pantry: false, perishable: false, kcal: 80, protein: 2, carbs: 18, fat: 0, grams: 80, nutrition_source: "ai", food: null, suggestion: null },
   ],
   steps: [{ uses: [{ i: 0, fraction: null }] }, { uses: [{ i: 1, fraction: 0.5 }] }],
 });
