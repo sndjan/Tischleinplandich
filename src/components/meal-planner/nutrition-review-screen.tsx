@@ -29,17 +29,21 @@ export function needsNutritionReview(draft: RecipeDraft): boolean {
 }
 
 /**
- * Last step after reading a recipe: the ingredients the AI had to estimate, each
- * with the closest database food to take over, keep the estimate, or search.
+ * The ingredients the AI had to estimate, each with the closest database food
+ * to take over, keep the estimate, or search. Last step after reading a recipe
+ * ("import"), and opened from the editor after "Neu berechnen" or to change
+ * values later ("editor").
  */
 export function NutritionReviewScreen({
   draft,
   onDone,
   onCancel,
+  context = "import",
 }: {
   draft: RecipeDraft;
   onDone: (draft: RecipeDraft) => void;
   onCancel: () => void;
+  context?: "import" | "editor";
 }) {
   const original = draft.details!.ingredients;
   const lines = useMemo(() => ingredientLines(draft.ingredients).map((entry) => entry.line), [draft.ingredients]);
@@ -78,7 +82,9 @@ export function NutritionReviewScreen({
       <header className="sticky top-0 z-40 border-b border-brand-card-border bg-white">
         <div className="mx-auto flex w-full max-w-2xl items-center justify-between gap-2 py-2 pl-4 pr-2">
           <div>
-            <p className="text-xs font-semibold text-brand-secondary">Letzter Schritt</p>
+            <p className="text-xs font-semibold text-brand-secondary">
+              {context === "import" ? "Letzter Schritt" : draft.name || "Rezept"}
+            </p>
             <h1 className="font-heading text-lg font-bold text-brand-ink">Kalorien prüfen</h1>
           </div>
           <button
@@ -90,9 +96,11 @@ export function NutritionReviewScreen({
             <X className="size-5" />
           </button>
         </div>
-        <div className="h-[3px] bg-brand-track">
-          <div className="h-full w-[96%] bg-brand-accent-dark" />
-        </div>
+        {context === "import" && (
+          <div className="h-[3px] bg-brand-track">
+            <div className="h-full w-[96%] bg-brand-accent-dark" />
+          </div>
+        )}
       </header>
 
       <main className="mx-auto w-full max-w-2xl flex-1 space-y-3.5 p-4">
@@ -275,7 +283,7 @@ export function NutritionReviewScreen({
             onClick={() => onDone(result)}
             className="flex h-12 w-full items-center justify-center rounded-xl bg-brand-accent-dark text-base font-bold text-white transition-transform active:scale-[0.98]"
           >
-            Weiter zum Rezept
+            {context === "import" ? "Weiter zum Rezept" : "Übernehmen"}
           </button>
         </div>
       </footer>

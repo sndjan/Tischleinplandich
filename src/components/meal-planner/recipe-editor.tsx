@@ -35,6 +35,7 @@ import {
 } from "@/lib/editable-recipe";
 import { detailsMatch, emptyRecipeDetails, type RecipeDetails } from "@/lib/recipe-details";
 import { formatShare, nutritionCoverage } from "@/lib/nutrition-foods";
+import { needsNutritionReview, NutritionReviewScreen } from "./nutrition-review-screen";
 import { saveRecipe, SaveRecipeError } from "@/lib/save-recipe";
 import { recalculateRecipe, refineRecipe } from "@/lib/recipe-ai-client";
 import { showUndoToast } from "@/lib/undo-toast";
@@ -119,6 +120,11 @@ export function RecipeEditor({
   const [sheetOpen, setSheetOpen] = useState(false);
   const [recalculating, setRecalculating] = useState(false);
   const [recalculated, setRecalculated] = useState(false);
+  // Open "Kalorien prüfen" step, after "Neu berechnen" or opened from the
+  // coverage line; `before` is what undo restores once it is applied.
+  const [review, setReview] = useState<{ draft: RecipeDraft; before: EditableRecipe; recalculated: boolean } | null>(
+    null,
+  );
   const undoSnapshots = useRef(new Map<string, EditableRecipe>());
   const coverInputRef = useRef<HTMLInputElement | null>(null);
   const nameRef = useRef<HTMLTextAreaElement | null>(null);
@@ -268,6 +274,27 @@ export function RecipeEditor({
     }
   };
 
+  // Takes over the computed values; the rows themselves stay as the user wrote them.
+  const applyComputed = (merged: RecipeDraft, before: EditableRecipe, fromRecalculation: boolean) => {
+    const computed = editableFromDraft(merged);
+    setValue((current) => ({
+      ...current,
+      prep_time: computed.prep_time,
+      calories: computed.calories,
+      protein: computed.protein,
+      carbs: computed.carbs,
+      fats: computed.fats,
+      balance: computed.balance,
+      details: computed.details,
+    }));
+    if (fromRecalculation) setRecalculated(true);
+    showUndoToast({
+      message: fromRecalculation ? "Nährwerte und Details neu berechnet" : "Nährwerte aktualisiert",
+      onUndo: () => setValue(before),
+      onCommit: () => {},
+    });
+  };
+
   // After hand edits the AI values are stale; this recomputes them for the
   // recipe as it is now. The rows themselves stay as the user wrote them.
   const recalculate = async () => {
@@ -281,23 +308,9 @@ export function RecipeEditor({
     const before = value;
     try {
       const merged = await recalculateRecipe(draftFromEditable(before));
-      const computed = editableFromDraft(merged);
-      setValue((current) => ({
-        ...current,
-        prep_time: computed.prep_time,
-        calories: computed.calories,
-        protein: computed.protein,
-        carbs: computed.carbs,
-        fats: computed.fats,
-        balance: computed.balance,
-        details: computed.details,
-      }));
-      setRecalculated(true);
-      showUndoToast({
-        message: "Nährwerte und Details neu berechnet",
-        onUndo: () => setValue(before),
-        onCommit: () => {},
-      });
+      // Same check as after an import: estimated ingredients get a look first.
+      if (needsNutritionReview(merged)) setReview({ draft: merged, before, recalculated: true });
+      else applyComputed(merged, before, true);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Berechnen fehlgeschlagen");
     } finally {
@@ -350,6 +363,20 @@ export function RecipeEditor({
       toast.error(error instanceof SaveRecipeError ? error.message : "Speichern fehlgeschlagen");
     }
   };
+
+  if (review) {
+    return (
+      <NutritionReviewScreen
+        context="editor"
+        draft={review.draft}
+        onDone={(draft) => {
+          applyComputed(draft, review.before, review.recalculated);
+          setReview(null);
+        }}
+        onCancel={() => setReview(null)}
+      />
+    );
+  }
 
   if (view === "ingredients") {
     return (
@@ -603,10 +630,18 @@ export function RecipeEditor({
             </div>
             <div className="flex items-center justify-between gap-2">
               {coverage && coverage.fromDatabase > 0 ? (
-                <p className="flex items-center gap-1.5 text-xs text-brand-secondary">
-                  <BadgeCheck className="size-3.5 fill-brand-accent-dark text-white" aria-hidden />
-                  Pro Portion, {formatShare(coverage)} aus der Datenbank
-                </p>
+                // Opens the same check as after an import, to change matches later.
+                <button
+                  type="button"
+                  onClick={() => setReview({ draft: draftFromEditable(value), before: value, recalculated: false })}
+                  className="flex min-w-0 items-center gap-1.5 text-left text-xs text-brand-secondary"
+                >
+                  <BadgeCheck className="size-3.5 shrink-0 fill-brand-accent-dark text-white" aria-hidden />
+                  <span className="min-w-0">
+                    Pro Portion, {formatShare(coverage)} aus der Datenbank ·{" "}
+                    <span className="font-semibold text-brand-accent-dark">Prüfen</span>
+                  </span>
+                </button>
               ) : (
                 <p className="flex items-center gap-1.5 text-xs text-brand-secondary">
                   {(fromAi || recalculated) && <Sparkles className="size-3" />}
