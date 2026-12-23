@@ -5,9 +5,11 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import { createClient } from "@/lib/supabase/client";
 import { deleteRecipe } from "@/lib/recipes";
+import { findOwnCopy, forgetSavedCopies, saveSharedRecipeCopy, type SharedRecipe } from "@/lib/recipe-sharing";
 import { showUndoToast } from "@/lib/undo-toast";
 import type { MealType, PlannedMeal, Recipe } from "@/types/database";
 import {
+  fetchWeek,
   isPendingId,
   mealsAwaitingRemoval,
   PENDING_ID_PREFIX,
@@ -164,6 +166,119 @@ export function useAddMeal() {
       mutation.mutate({ ...input, pendingId: `${PENDING_ID_PREFIX}${crypto.randomUUID()}` }),
     [mutation],
   );
+}
+
+export type WeekPlanMeal = {
+  dayIndex: number;
+  mealType: MealType;
+  // The user's or a household member's recipe, or one from "Entdecken" to copy first.
+  recipe: { id: string } | { shared: SharedRecipe };
+};
+
+/**
+ * Plans an accepted week suggestion in one go, with undo. Meals someone planned
+ * in the meantime stay: their slots are looked up again first. Resolves with
+ * the number of meals added.
+ */
+export function useApplyWeekPlan() {
+  const queryClient = useQueryClient();
+  const { userId, householdId, weekStart, queryKey: weekKey } = useWeekScope();
+  const recipesKey = queryKeys.recipes(userId ?? "");
+  const historyKey = queryKeys.planHistory(userId ?? "", householdId ?? "own");
+
+  const undo = async (meals: PlannedMeal[], copies: Recipe[]) => {
+    const ids = meals.map((meal) => meal.id);
+    ids.forEach((id) => mealsAwaitingRemoval.add(id));
+    queryClient.setQueryData<WeekData>(weekKey, (current) => ({
+      mealPlanId: current?.mealPlanId ?? null,
+      meals: (current?.meals ?? []).filter((meal) => !ids.includes(meal.id)),
+    }));
+
+    try {
+      const { error } = await createClient().from("planned_meals").delete().in("id", ids);
+      if (error) throw error;
+      // The copies were only made for this plan.
+      for (const copy of copies) await deleteRecipe(copy);
+      forgetSavedCopies(copies.map((copy) => copy.id));
+    } catch (error) {
+      console.error(error);
+      toast.error("Rückgängig machen fehlgeschlagen");
+    } finally {
+      ids.forEach((id) => mealsAwaitingRemoval.delete(id));
+      void queryClient.invalidateQueries({ queryKey: weekKey });
+      void queryClient.invalidateQueries({ queryKey: historyKey });
+      if (copies.length > 0) void queryClient.invalidateQueries({ queryKey: recipesKey });
+    }
+  };
+
+  return useMutation({
+    // Offline it should fail right away instead of waiting with a spinner.
+    networkMode: "always",
+    mutationFn: async ({ meals, servingSize }: { meals: WeekPlanMeal[]; servingSize: number }) => {
+      if (!userId) throw new Error("Not signed in");
+
+      const week = await fetchWeek(userId, householdId, weekStart);
+      const open = meals.filter(
+        (meal) => !week.meals.some((entry) => entry.day_of_week === meal.dayIndex && entry.meal_type === meal.mealType),
+      );
+      if (open.length === 0) return { added: [], copies: [] };
+
+      // Copies come first and stay remembered, so trying again after an error
+      // neither plans half a week nor copies a recipe twice.
+      const copies: Recipe[] = [];
+      const copyIds = new Map<string, string>();
+      const ownRecipes = queryClient.getQueryData<RecipesData>(recipesKey)?.recipes ?? [];
+      for (const { recipe } of open) {
+        if (!("shared" in recipe) || copyIds.has(recipe.shared.id)) continue;
+        const existing = findOwnCopy(recipe.shared, ownRecipes);
+        const copy = existing ?? (await saveSharedRecipeCopy(recipe.shared));
+        if (!existing) copies.push(copy);
+        copyIds.set(recipe.shared.id, copy.id);
+      }
+
+      const mealPlanId = week.mealPlanId ?? (await getOrCreateMealPlanId(userId, householdId, weekStart));
+      const { data, error } = await createClient()
+        .from("planned_meals")
+        .insert(
+          open.map(({ dayIndex, mealType, recipe }) => ({
+            meal_plan_id: mealPlanId,
+            recipe_id: "shared" in recipe ? copyIds.get(recipe.shared.id)! : recipe.id,
+            day_of_week: dayIndex,
+            meal_type: mealType,
+            serving_size: servingSize,
+          })),
+        )
+        .select("*")
+        .returns<PlannedMeal[]>();
+      if (error || !data) throw error ?? new Error("Meals not added");
+
+      // The plan shows the copies right away, so they have to be in the list.
+      if (copies.length > 0) await queryClient.refetchQueries({ queryKey: recipesKey });
+      queryClient.setQueryData<WeekData>(weekKey, { mealPlanId, meals: [...week.meals, ...data] });
+      return { added: data, copies };
+    },
+    onSuccess: ({ added, copies }) => {
+      if (added.length === 0) {
+        toast("Diese Mahlzeiten sind inzwischen schon geplant.");
+        return;
+      }
+      showUndoToast({
+        message: added.length === 1 ? "1 Mahlzeit eingeplant" : `${added.length} Mahlzeiten eingeplant`,
+        onUndo: () => void undo(added, copies),
+        onCommit: () => {},
+      });
+    },
+    onError: (error) => {
+      console.error(error);
+      toast.error(navigator.onLine ? "Übernehmen fehlgeschlagen" : "Dafür brauchst du kurz Internet");
+      // Copies made before the error are in the user's recipes now.
+      void queryClient.invalidateQueries({ queryKey: recipesKey });
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: weekKey });
+      void queryClient.invalidateQueries({ queryKey: historyKey });
+    },
+  });
 }
 
 /**

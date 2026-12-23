@@ -61,6 +61,12 @@ Ohne die Migration läuft die App wie bisher allein weiter; Profil → „Hausha
 
 Migration `031_household_shopping.sql` (danach ausführen) legt Einkaufsliste und Grundzutaten in den Haushalt: Haken, entfernte Artikel, weggelassene Rezepte, eigene Artikel, Zutaten „ohne Einplanen“, „Grundzutaten ausblenden“ und die Reihenfolge der Bereiche teilen alle Mitglieder live. Ohne Netz merkt sich die App Änderungen im Browser und schickt sie der Reihe nach, sobald sie wieder online ist. Beim ersten Start mit der Migration übernimmt jeder Browser einmal seine bisherige Liste (die letzten vier Wochen) in den persönlichen Haushalt. Ein neuer gemeinsamer Haushalt bekommt eine Kopie der Grundzutaten und Listeneinstellungen der Person, die ihn anlegt. Ohne Migration 031 bleibt die Liste wie bisher im Browser.
 
+## Woche vorschlagen
+
+„Woche vorschlagen“ im Plan füllt die offenen Mahlzeiten mit festen Regeln, ohne KI und ohne neue Tabelle. Die Punkte pro Rezept stehen in `src/lib/auto-plan.ts` (Gewichte in `WEIGHTS`), die Ansicht in `src/components/meal-planner/week-suggestion-screen.tsx`. Unter „Anpassen“ wählt jeder, was am meisten zählt: Abwechslung, Tagesziele oder eine kurze Einkaufsliste, dazu Mahlzeiten, Tage, Kochzeit an Werktagen, Reste am nächsten Mittag und Rezepte aus Entdecken. Die Auswahl merkt sich der Browser.
+
+Reichen die eigenen Rezepte nicht, kommen die neuesten 60 aus „Entdecken“ dazu; beim Übernehmen wird eine Kopie in den eigenen Rezepten gespeichert. Geplante Mahlzeiten bleiben immer stehen. Migration `034_changelog_auto_plan.sql` kündigt die Funktion nur in „Was ist neu?“ an, nötig ist sie nicht.
+
 ## Feedback lesen
 
 Nutzer-Feedback (Profil → „Feedback senden“) landet in der Tabelle `feedback` (Migration `009_create_feedback.sql`). Nutzer können nur schreiben, nicht lesen. Lesen im Supabase-Dashboard → Table Editor → `feedback`, oder per SQL:

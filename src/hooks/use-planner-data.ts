@@ -26,6 +26,8 @@ export const queryKeys = {
   // householdKey: the household's id, or "own" before migration 030.
   week: (userId: string, householdKey: string, weekStart: string) =>
     ["week", userId, householdKey, weekStart] as const,
+  // Which recipes were planned in which week, for "Woche vorschlagen".
+  planHistory: (userId: string, householdKey: string) => ["plan-history", userId, householdKey] as const,
   allWeeks: (userId: string) => ["week", userId] as const,
   households: (userId: string) => ["households", userId] as const,
   householdRecipes: (householdId: string) => ["household-recipes", householdId] as const,
@@ -208,11 +210,6 @@ export function useWeekQuery() {
 }
 
 /**
- * Everything the week view and shopping list need, from the shared cache.
- * `loading` is only true when nothing is cached yet, so later visits render
- * the last known data immediately while it refreshes in the background.
- */
-/**
  * The other members' recipes while a shared household is active, so their
  * planned meals show and can be planned directly. Empty otherwise.
  */
@@ -280,6 +277,33 @@ export function useMealPlanData() {
     recipesQuery.isFetching,
     weekQuery.isFetching,
   ]);
+}
+
+/** Which recipes were planned in which week of the active household. */
+export function usePlanHistoryQuery(enabled: boolean) {
+  const { userId, householdId, resolved } = useWeekScope();
+
+  return useQuery({
+    queryKey: queryKeys.planHistory(userId ?? "", householdId ?? "own"),
+    enabled: enabled && Boolean(userId) && resolved,
+    staleTime: 5 * 60_000,
+    queryFn: async () => {
+      const query = createClient().from("meal_plans").select("week_start_date, planned_meals(recipe_id)");
+      const { data, error } = await (householdId
+        ? query.eq("household_id", householdId)
+        : query.eq("user_id", userId!));
+      if (error) throw error;
+
+      const plans = (data ?? []) as unknown as {
+        week_start_date: string;
+        planned_meals: { recipe_id: string | null }[] | null;
+      }[];
+      return plans.map((plan) => ({
+        weekStart: plan.week_start_date,
+        recipeIds: (plan.planned_meals ?? []).flatMap((meal) => meal.recipe_id ?? []),
+      }));
+    },
+  });
 }
 
 export function useProfileQuery() {

@@ -107,6 +107,18 @@ function rememberSaved(id: string, copyId: string) {
   }
 }
 
+/** Undoes `rememberSaved` for copies that were deleted again. */
+export function forgetSavedCopies(copyIds: string[]) {
+  try {
+    const copies = Object.entries(readCopies());
+    const gone = copies.filter(([, copyId]) => copyIds.includes(copyId)).map(([id]) => id);
+    window.localStorage.setItem(SAVED_STORAGE_KEY, JSON.stringify(readSavedSharedIds().filter((id) => !gone.includes(id))));
+    window.localStorage.setItem(COPIES_STORAGE_KEY, JSON.stringify(Object.fromEntries(copies.filter(([id]) => !gone.includes(id)))));
+  } catch {
+    // Storage unavailable; then nothing was remembered either.
+  }
+}
+
 /**
  * The user's own copy of a shared recipe: the remembered one, else one with the
  * same name and ingredients (saved on another device or before copies were
