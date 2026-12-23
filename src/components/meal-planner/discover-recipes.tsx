@@ -82,21 +82,16 @@ export function useSavedSharedRecipes() {
   return { savedIds, savingId, save, ensureCopy };
 }
 
-export function DiscoverRecipes() {
-  const { openScreen } = useScreenStack();
-  const [search, setSearch] = useState("");
-  const debouncedSearch = useDebounced(search.trim(), 300);
-  const { savedIds, savingId, save } = useSavedSharedRecipes();
-  const showNutrition = useShowNutrition();
-  const showBalance = useShowBalance();
-
-  const { data, isPending, error } = useQuery({
-    queryKey: queryKeys.discover(debouncedSearch),
+/** Public recipes of other users, newest first. */
+export function useDiscoverQuery(search: string, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.discover(search),
+    enabled,
     staleTime: 60_000,
     retry: (count, queryError) => !(queryError instanceof MissingMigrationError) && count < 2,
     queryFn: async () => {
       const { data: rows, error: rpcError } = await createClient().rpc("discover_recipes", {
-        p_search: debouncedSearch || null,
+        p_search: search || null,
         p_limit: 60,
       });
       // The function does not exist until migration 011 has run.
@@ -105,6 +100,17 @@ export function DiscoverRecipes() {
       return ((rows ?? []) as unknown as SharedRecipe[]).map(withSafeLinks);
     },
   });
+}
+
+export function DiscoverRecipes() {
+  const { openScreen } = useScreenStack();
+  const [search, setSearch] = useState("");
+  const debouncedSearch = useDebounced(search.trim(), 300);
+  const { savedIds, savingId, save } = useSavedSharedRecipes();
+  const showNutrition = useShowNutrition();
+  const showBalance = useShowBalance();
+
+  const { data, isPending, error } = useDiscoverQuery(debouncedSearch);
 
   return (
     <div className="space-y-3">

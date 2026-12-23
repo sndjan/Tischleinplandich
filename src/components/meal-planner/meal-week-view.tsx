@@ -6,6 +6,8 @@ import type { MealType, PlannedMeal, Recipe } from "@/types/database";
 import { DayCard } from "./day-card";
 import { WeekAgenda, WeekSummary } from "./week-overview";
 import { WeekBalanceCard } from "./balance-display";
+import { WeekSuggestionCard } from "./week-suggestion-card";
+import type { AutoPlanSettings } from "@/lib/auto-plan";
 import { cn } from "@/lib/utils";
 import { useAddMeal, useRemoveMeal } from "@/hooks/use-planner-mutations";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -155,6 +157,8 @@ interface MealWeekViewProps {
   defaultServings?: number;
   // Shared household: day totals count one portion of each meal.
   perPersonNutrition?: boolean;
+  // Offers to fill the open meals; without it there is no such card.
+  autoPlanSettings?: AutoPlanSettings;
 }
 
 export function MealWeekView({
@@ -166,6 +170,7 @@ export function MealWeekView({
   onViewModeChange,
   defaultServings = 1,
   perPersonNutrition = false,
+  autoPlanSettings,
 }: MealWeekViewProps) {
   const { offset, monday } = useSelectedWeek();
   // Past weeks count as fully past, later weeks as not started yet.
@@ -317,9 +322,15 @@ export function MealWeekView({
               onRemoveMeal={handleRemoveMeal}
               onDropRecipe={handleDropRecipe}
             />
+
+            {autoPlanSettings && (
+              <WeekSuggestionCard settings={autoPlanSettings} plannedMeals={plannedMeals} compact />
+            )}
           </div>
         ) : (
           <>
+            {autoPlanSettings && <WeekSuggestionCard settings={autoPlanSettings} plannedMeals={plannedMeals} />}
+
             {nutritionTargets.show_nutrition && (
               <WeekSummary
                 plannedMeals={plannedMeals}

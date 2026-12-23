@@ -28,6 +28,8 @@ export type Screen =
   | { kind: "shared-recipe"; recipe: SharedRecipe }
   | { kind: "profile" }
   | { kind: "add-meal"; dayIndex: number; mealType: MealType }
+  // Suggested meals for the selected week's open slots.
+  | { kind: "week-suggestion" }
   | { kind: "nutrition-targets" }
   | { kind: "pantry-staples" }
   | { kind: "whats-new" }
@@ -43,6 +45,7 @@ const PANEL_SCREEN_KINDS: ReadonlySet<Screen["kind"]> = new Set([
   "recipe-preview",
   "shared-recipe",
   "add-meal",
+  "week-suggestion",
 ]);
 
 export const isPanelScreen = (screen: Screen) => PANEL_SCREEN_KINDS.has(screen.kind);

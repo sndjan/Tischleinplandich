@@ -13,6 +13,7 @@ import { SharedRecipeScreen } from "./shared-recipe-screen";
 import { ProfileScreen, profileInitial } from "./profile-screen";
 import { CookingMode } from "./cooking-mode";
 import { AddMealScreen } from "./add-meal-screen";
+import { WeekSuggestionScreen } from "./week-suggestion-screen";
 import { ShoppingList } from "./shopping-list";
 import { MobileTabBar, type MobileTab } from "./mobile-tab-bar";
 import { FeedbackPopover } from "./feedback-popover";
@@ -46,6 +47,7 @@ import { useHouseholdGoneNotice } from "@/hooks/use-households";
 import { getDefaultServings, householdLabel } from "@/lib/households";
 import { useDeleteRecipe } from "@/hooks/use-planner-mutations";
 import { sumMealNutrition } from "./day-summary";
+import { useAutoPlanSettings } from "@/hooks/use-auto-plan-settings";
 import { useEntrance } from "@/hooks/use-entrance";
 import { useMediaQuery } from "@/hooks/use-media-query";
 
@@ -85,6 +87,7 @@ function MealPlanner() {
   const { stack, openScreen, replaceScreen, closeScreen } = useScreenStack();
   const [nutritionTargets, setNutritionTargets] = useNutritionTargets();
   const [pantryStaples, setPantryStaples] = usePantryStaples();
+  const [autoPlanSettings, setAutoPlanSettings] = useAutoPlanSettings();
   const [mobileTab, setMobileTab] = useState<MobileTab>("plan");
   const [viewMode, setViewMode] = useViewMode();
   const { user } = useAuth();
@@ -287,6 +290,15 @@ function MealPlanner() {
             onMealAdded={closeScreen}
           />
         );
+      case "week-suggestion":
+        return (
+          <WeekSuggestionScreen
+            settings={autoPlanSettings}
+            onSettingsChange={setAutoPlanSettings}
+            nutritionTargets={nutritionTargets}
+            onBack={closeScreen}
+          />
+        );
       case "nutrition-targets":
         return (
           <NutritionTargetsScreen
@@ -451,6 +463,7 @@ function MealPlanner() {
                   onViewModeChange={setViewMode}
                   defaultServings={defaultServings}
                   perPersonNutrition={isSharedHousehold}
+                  autoPlanSettings={autoPlanSettings}
                 />
               </div>
               <aside
@@ -492,6 +505,7 @@ function MealPlanner() {
                   onViewModeChange={setViewMode}
                   defaultServings={defaultServings}
                   perPersonNutrition={isSharedHousehold}
+                  autoPlanSettings={autoPlanSettings}
                 />
               )}
               {mobileTab === "shopping" && (
@@ -535,7 +549,7 @@ function MealPlanner() {
       )}
 
       {panelEntries.length > 0 && (
-        <SidePanel open={panelOpen} label="Rezept" onClose={closeScreen}>
+        <SidePanel open={panelOpen} label={topEntry?.screen.kind === "week-suggestion" ? "Wochenvorschlag" : "Rezept"} onClose={closeScreen}>
           {panelEntries.map((entry, index) => (
             <Entrance
               key={entry.key}
